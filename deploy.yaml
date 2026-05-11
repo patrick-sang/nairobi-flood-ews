@@ -1,0 +1,44 @@
+name: Deploy Nairobi Flood EWS
+
+on:
+  push:
+    branches: [ main ]
+  schedule:
+    - cron: '*/30 * * * *'  # Every 30 minutes
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Setup Deno
+      uses: denoland/setup-deno@v1
+      with:
+        deno-version: v1.x
+    
+    - name: Cache Deno dependencies
+      uses: actions/cache@v3
+      with:
+        path: ~/.deno
+        key: ${{ runner.os }}-deno-${{ hashFiles('**/deps.ts') }}
+    
+    - name: Fetch GEE Data
+      run: deno task fetch-data
+      env:
+        GEE_API_KEY: ${{ secrets.GEE_API_KEY }}
+    
+    - name: Deploy to GitHub Pages
+      uses: peaceiris/actions-gh-pages@v3
+      with:
+        github_token: ${{ secrets.GITHUB_TOKEN }}
+        publish_dir: ./
+        publish_branch: gh-pages
+    
+    - name: Deploy to Deno Deploy
+      uses: denoland/deployctl@v1
+      with:
+        project: nairobi-flood-ews
+        entrypoint: server.ts
+        token: ${{ secrets.DENO_DEPLOY_TOKEN }}
